@@ -32,7 +32,7 @@
 - **Low latency.** The real-time engine is written in C and runs on a 128-frame
   audio buffer, about 3 ms.
 - **Demo songs.** The piano can play by itself, with keys and pedal moving on
-  screen. It comes with seven public-domain pieces and also plays your own MIDI files.
+  screen. It comes with fourteen public-domain pieces and also plays your own MIDI files.
 - **Any keyboard layout.** Keys are mapped by physical position, and the on-screen
   labels show the characters printed on *your* keyboard.
 
@@ -104,6 +104,13 @@ moving on screen, and you can play along. `Esc` stops it.
 | Für Elise | Ludwig van Beethoven | Main theme, middle section and return |
 | Moonlight Sonata, 1st movement | Ludwig van Beethoven | Complete, from a Mutopia MIDI file |
 | Clair de Lune | Claude Debussy | Complete, from a Mutopia MIDI file |
+| Gymnopédie No. 1 | Erik Satie | Complete, from a Mutopia MIDI file |
+| Nocturne in E-flat, Op. 9 No. 2 | Frédéric Chopin | Complete, from a Mutopia MIDI file |
+| Consolation No. 3 | Franz Liszt | Complete, from a Mutopia MIDI file |
+| Prelude in E minor, Op. 28 No. 4 | Frédéric Chopin | Complete, from a Mutopia MIDI file |
+| Raindrop Prelude, Op. 28 No. 15 | Frédéric Chopin | Complete, from a Mutopia MIDI file |
+| Première Arabesque | Claude Debussy | Complete, from a Mutopia MIDI file |
+| The Entertainer | Scott Joplin | Complete, from a Mutopia MIDI file |
 | Prelude in C major, BWV 846 | Johann Sebastian Bach | Complete |
 | Greensleeves | Traditional | Verse and chorus with flowing accompaniment |
 | Ode to Joy | Ludwig van Beethoven | Two verses, the second in octaves |
@@ -111,17 +118,17 @@ moving on screen, and you can play along. `Esc` stops it.
 
 Five songs are arranged in code (`Sources/Piano/Songs.swift`) in a compact notation,
 with humanised timing and velocity, pedalling, and a slow-down at the end.
-The Moonlight Sonata and Clair de Lune are complete scores from the
+The other nine are complete scores from the
 [Mutopia Project](https://www.mutopiaproject.org/), in `Resources/Songs`.
 
 **Your own songs:** put `.mid` / `.midi` files in
 `~/Library/Application Support/Grand Piano/Songs` (the list's *Open folder* link
 opens it). They appear under *Your MIDI files* the next time you open the list.
 Recorded performances play exactly as recorded. Files exported from sheet music
-usually have one loudness throughout and no pedal. For those, the app adds:
-- dynamics that follow the music's density and register
-- a melody brought out above the accompaniment
-- pedal changes on each new bass note
+often leave things out, and the app fills in what's missing:
+- **One loudness throughout:** dynamics that follow the music's density and
+  register, with the melody brought out above the accompaniment
+- **No pedal:** pedal changes on each new bass note
 
 **Tips**
 - Use wired headphones or speakers. Bluetooth audio adds around 150 ms of delay.
@@ -192,8 +199,13 @@ Piano samples: **Salamander Grand Piano V3** by Alexander Holm, licensed under
 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 
 Songs from the [Mutopia Project](https://www.mutopiaproject.org/):
-- *Moonlight Sonata*, 1st movement, typeset by Stewart Holmes, licensed under
+- *Moonlight Sonata*, 1st movement, typeset by Stewart Holmes,
   [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/)
-- *Clair de Lune*, typeset by Keith OHara, public domain
+- *Nocturne Op. 9 No. 2*, typeset by Renato Biolcati Rinaldi,
+  [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
+- *Consolation No. 3*, typeset by Ryan Prince,
+  [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- *Clair de Lune*, *Gymnopédie No. 1*, *Prelude in E minor*, *Raindrop Prelude*,
+  *Première Arabesque* and *The Entertainer*: public domain
 
 Details are in [`Resources/Songs/CREDITS.md`](Resources/Songs/CREDITS.md).

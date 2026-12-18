@@ -345,6 +345,9 @@ struct Interpretation {
     var range = 30.0
     /// > 1 plays slower.
     var tempoScale = 1.0
+    /// For files that do mark dynamics: map their loudest/softest into
+    /// base … base + range instead of playing them as written.
+    var rescale = false
 }
 
 enum MIDISongs {
@@ -354,6 +357,20 @@ enum MIDISongs {
          Interpretation(base: 34, range: 24, tempoScale: 1.1)),
         ("clair-de-lune", "Clair de Lune", "Claude Debussy",
          Interpretation(base: 36, range: 46, tempoScale: 1.0)),
+        ("gymnopedie-1", "Gymnopédie No. 1", "Erik Satie",
+         Interpretation(base: 30, range: 16, tempoScale: 1.3, rescale: true)),
+        ("nocturne-op9-2", "Nocturne in E-flat, Op. 9 No. 2", "Frédéric Chopin",
+         Interpretation(base: 36, range: 36, tempoScale: 1.2)),
+        ("consolation-3", "Consolation No. 3", "Franz Liszt",
+         Interpretation(base: 32, range: 40, tempoScale: 1.1, rescale: true)),
+        ("prelude-e-minor", "Prelude in E minor, Op. 28 No. 4", "Frédéric Chopin",
+         Interpretation(base: 32, range: 36, tempoScale: 1.15)),
+        ("raindrop-prelude", "Raindrop Prelude, Op. 28 No. 15", "Frédéric Chopin",
+         Interpretation(base: 34, range: 44, tempoScale: 1.15)),
+        ("arabesque-1", "Première Arabesque", "Claude Debussy",
+         Interpretation(base: 38, range: 32, tempoScale: 1.3)),
+        ("the-entertainer", "The Entertainer", "Scott Joplin",
+         Interpretation(base: 50, range: 26, tempoScale: 1.0)),
     ]
 
     static func bundled() -> [Song] {
@@ -398,19 +415,43 @@ enum MIDISongs {
 
     struct RawNote { var on: Double; var off: Double; var note: Int; var velocity: Int }
 
-    /// Reads a MIDI file. Files with a single loudness and no pedal get `style`
-    /// applied; expressive recordings play exactly as recorded.
+    /// Reads a MIDI file and fills in what a score export leaves out: dynamics
+    /// when it has a single loudness, pedalling when it has none. Expressive
+    /// recordings (varied loudness and their own pedal) play as recorded.
     static func load(_ url: URL, id: String, title: String, composer: String,
                      source: Song.Source, style: Interpretation) -> Song? {
         guard var (notes, pedals) = read(url), !notes.isEmpty else { return nil }
-        let flat = Set(notes.map(\.velocity)).count == 1 && pedals.isEmpty
-        if flat {
+        if style.tempoScale != 1 {
             for i in notes.indices {
                 notes[i].on *= style.tempoScale
                 notes[i].off *= style.tempoScale
             }
+            for i in pedals.indices { pedals[i].0 *= style.tempoScale }
+        }
+        let velocities = notes.map(\.velocity)
+        if Set(velocities).count == 1 {
             Interpreter.shapeDynamics(&notes, style: style)
+        } else if style.rescale, let lo = velocities.min(), let hi = velocities.max() {
+            for i in notes.indices {
+                let x = Double(notes[i].velocity - lo) / Double(max(1, hi - lo))
+                notes[i].velocity = Int((style.base + x * style.range).rounded())
+            }
+        }
+        if pedals.isEmpty {
             pedals = Interpreter.pedalling(notes).flatMap { [($0.down, true), ($0.up, false)] }
+        } else {
+            // Keep only real changes, and make sure the pedal comes up at the end.
+            var clean: [(Double, Bool)] = []
+            var down = false
+            let ordered = pedals.enumerated()
+                .sorted { $0.element.0 != $1.element.0 ? $0.element.0 < $1.element.0 : $0.offset < $1.offset }
+                .map(\.element)
+            for p in ordered where p.1 != down {
+                clean.append(p)
+                down = p.1
+            }
+            if down { clean.append(((notes.map(\.off).max() ?? 0) + 1.0, false)) }
+            pedals = clean
         }
         var events: [SongEvent] = []
         for n in notes {

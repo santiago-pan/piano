@@ -386,6 +386,9 @@ private struct NowPlaying: View {
 
 private struct SongList: View {
     @ObservedObject var piano: PianoController
+    /// Rows shown at once; the arrow keys move this window through the list.
+    private let visible = 7
+    @State private var top = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -398,14 +401,13 @@ private struct SongList: View {
             }
             .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 6)
 
-            if piano.songs.count > 8 {
-                ScrollViewReader { proxy in
-                    ScrollView { rows }
-                        .onChange(of: piano.selectedSong) { _, i in withAnimation { proxy.scrollTo(i) } }
-                }
-                .frame(maxHeight: 240)
-            } else {
-                rows
+            rows
+            if piano.songs.count > visible {
+                Text("\(top + 1)–\(min(piano.songs.count, top + visible)) of \(piano.songs.count)   ↑↓ for more")
+                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Palette.faint)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 4)
             }
 
             HStack(spacing: 6) {
@@ -424,15 +426,18 @@ private struct SongList: View {
             .padding(.horizontal, 16).padding(.vertical, 8)
         }
         .frame(width: 520)
+        .onAppear { scroll(to: piano.selectedSong) }
+        .onChange(of: piano.selectedSong) { _, i in scroll(to: i) }
         .background(Palette.background.opacity(0.97), in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Palette.faint.opacity(0.5), lineWidth: 0.5))
         .shadow(color: .black.opacity(0.5), radius: 24, y: 10)
     }
 
     private var rows: some View {
-        VStack(spacing: 2) {
-            ForEach(Array(piano.songs.enumerated()), id: \.element.id) { i, song in
-                if i > 0, song.source == .file, piano.songs[i - 1].source == .builtIn {
+        let shown = Array(piano.songs.enumerated()).dropFirst(top).prefix(visible)
+        return VStack(spacing: 2) {
+            ForEach(Array(shown), id: \.element.id) { i, song in
+                if i > 0, i > top, song.source == .file, piano.songs[i - 1].source == .builtIn {
                     Text("YOUR MIDI FILES").font(.system(size: 9, weight: .bold)).tracking(0.8)
                         .foregroundStyle(Palette.faint)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -442,6 +447,11 @@ private struct SongList: View {
             }
         }
         .padding(.horizontal, 8)
+    }
+
+    private func scroll(to i: Int) {
+        if i < top { top = i } else if i >= top + visible { top = i - visible + 1 }
+        top = max(0, min(top, piano.songs.count - visible))
     }
 
     private func row(_ song: Song, index: Int) -> some View {

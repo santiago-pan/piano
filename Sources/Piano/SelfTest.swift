@@ -157,7 +157,7 @@ enum SelfTest {
             if !ok { failures += 1 }
             print(String(format: "  %-30@ %4d notes  %5.1fs  pedal %3d  peak %.2f  %@",
                          song.title as NSString, ons.count, song.duration, downs, peak, ok ? "ok" : "FAIL"))
-            let file = outputDir.appendingPathComponent("song-\(song.id).wav")
+            let file = outputDir.appendingPathComponent("song-\(song.id.replacingOccurrences(of: "bundled:", with: "")).wav")
             _ = writeWAV(url: file, left: songL, right: songR, rate: rate)
         }
         print("wrote song-*.wav to \(outputDir.path)")
