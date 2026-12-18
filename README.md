@@ -6,7 +6,24 @@
 
 <p align="center">
   A concert grand for macOS that you play on your computer keyboard.<br>
-  Native, low-latency, and built around one goal: sounding like a real piano.
+  Native, low-latency, and built around one goal: sounding like a real piano.<br>
+  It can also play fourteen classical pieces by itself, keys moving on screen.
+</p>
+
+<p align="center">
+  <img alt="macOS 14+" src="https://img.shields.io/badge/macOS-14%2B-111?logo=apple&logoColor=white">
+  <img alt="Swift 6" src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white">
+  <img alt="C audio engine" src="https://img.shields.io/badge/audio%20engine-C-555">
+  <img alt="Latency about 3 ms" src="https://img.shields.io/badge/latency-~3%20ms-2e8b57">
+  <img alt="16 velocity layers" src="https://img.shields.io/badge/velocity%20layers-16-c8962e">
+</p>
+
+<p align="center">
+  <a href="#getting-started">Getting started</a> ·
+  <a href="#playing">Playing</a> ·
+  <a href="#songs">Songs</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#credits">Credits</a>
 </p>
 
 <p align="center">
