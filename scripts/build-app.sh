@@ -10,6 +10,7 @@ APP="build/Grand Piano.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/Piano "$APP/Contents/MacOS/Piano"
+cp -R Resources/Songs "$APP/Contents/Resources/Songs"
 
 # App icon from Resources/AppIcon-1024.png (redraw it with scripts/make-icon.swift)
 ICONSET="build/AppIcon.iconset"

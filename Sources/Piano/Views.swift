@@ -396,14 +396,14 @@ private struct SongList: View {
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                     .foregroundStyle(Palette.faint)
             }
-            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
+            .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 6)
 
-            if piano.songs.count > 7 {
+            if piano.songs.count > 8 {
                 ScrollViewReader { proxy in
                     ScrollView { rows }
                         .onChange(of: piano.selectedSong) { _, i in withAnimation { proxy.scrollTo(i) } }
                 }
-                .frame(maxHeight: 330)
+                .frame(maxHeight: 240)
             } else {
                 rows
             }
@@ -421,9 +421,9 @@ private struct SongList: View {
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(Palette.teal)
             }
-            .padding(.horizontal, 16).padding(.vertical, 10)
+            .padding(.horizontal, 16).padding(.vertical, 8)
         }
-        .frame(width: 470)
+        .frame(width: 520)
         .background(Palette.background.opacity(0.97), in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Palette.faint.opacity(0.5), lineWidth: 0.5))
         .shadow(color: .black.opacity(0.5), radius: 24, y: 10)
@@ -453,18 +453,17 @@ private struct SongList: View {
                     .font(.system(size: 10))
                     .foregroundStyle(selected ? Palette.background : Palette.amber)
                     .frame(width: 14)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(song.title).font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(selected ? Palette.background : Palette.text)
-                        .lineLimit(1)
-                    Text(song.composer).font(.system(size: 11))
-                        .foregroundStyle(selected ? Palette.background.opacity(0.75) : Palette.secondary)
-                }
-                Spacer()
+                Text(song.title).font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(selected ? Palette.background : Palette.text)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                Text(song.composer).font(.system(size: 11))
+                    .foregroundStyle(selected ? Palette.background.opacity(0.75) : Palette.secondary)
+                    .lineLimit(1)
                 Text(clock(song.duration)).font(.system(size: 11, weight: .medium)).monospacedDigit()
                     .foregroundStyle(selected ? Palette.background.opacity(0.75) : Palette.secondary)
             }
-            .padding(.horizontal, 10).padding(.vertical, 7)
+            .padding(.horizontal, 10).padding(.vertical, 6)
             .background(selected ? Palette.amber : .clear, in: RoundedRectangle(cornerRadius: 7))
             .contentShape(Rectangle())
         }

@@ -151,7 +151,12 @@ final class Score {
 // MARK: - Built-in pieces (public domain; arrangements are simplified)
 
 enum DemoSongs {
-    static var all: [Song] { [furElise(), bachPrelude(), greensleeves(), odeToJoy(), canon()] }
+    static var all: [Song] {
+        var songs = [furElise()]
+        songs += MIDISongs.bundled()
+        songs += [bachPrelude(), greensleeves(), odeToJoy(), canon()]
+        return songs
+    }
 
     /// Beethoven, Bagatelle in A minor WoO 59: A–A–B–A. Unit: sixteenth note.
     static func furElise() -> Song {
@@ -330,9 +335,47 @@ enum DemoSongs {
     }
 }
 
-// MARK: - Your own MIDI files
+// MARK: - MIDI files
+
+/// How to perform a "flat" MIDI file (one loudness everywhere, no pedal), as
+/// files exported from engraved scores usually are.
+struct Interpretation {
+    /// Velocity of the quietest passages, and how much busier passages add.
+    var base = 46.0
+    var range = 30.0
+    /// > 1 plays slower.
+    var tempoScale = 1.0
+}
 
 enum MIDISongs {
+    /// Pieces shipped with the app (Resources/Songs; credits in CREDITS.md there).
+    static let bundledPieces: [(file: String, title: String, composer: String, style: Interpretation)] = [
+        ("moonlight-sonata-1", "Moonlight Sonata, 1st movement", "Ludwig van Beethoven",
+         Interpretation(base: 34, range: 24, tempoScale: 1.1)),
+        ("clair-de-lune", "Clair de Lune", "Claude Debussy",
+         Interpretation(base: 36, range: 46, tempoScale: 1.0)),
+    ]
+
+    static func bundled() -> [Song] {
+        guard let dir = bundledFolder else { return [] }
+        return bundledPieces.compactMap { p in
+            load(dir.appendingPathComponent(p.file + ".mid"), id: "bundled:" + p.file,
+                 title: p.title, composer: p.composer, source: .builtIn, style: p.style)
+        }
+    }
+
+    private static var bundledFolder: URL? {
+        let fm = FileManager.default
+        var candidates: [URL] = []
+        if let res = Bundle.main.resourceURL { candidates.append(res.appendingPathComponent("Songs")) }
+        var dir = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().deletingLastPathComponent()
+        for _ in 0..<6 {
+            candidates.append(dir.appendingPathComponent("Resources/Songs"))
+            dir = dir.deletingLastPathComponent()
+        }
+        return candidates.first { fm.fileExists(atPath: $0.appendingPathComponent("clair-de-lune.mid").path) }
+    }
+
     /// ~/Library/Application Support/Grand Piano/Songs — created on first launch.
     static var folder: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
@@ -346,10 +389,41 @@ enum MIDISongs {
         return files
             .filter { ["mid", "midi"].contains($0.pathExtension.lowercased()) }
             .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
-            .compactMap(load)
+            .compactMap { url in
+                load(url, id: "file:" + url.lastPathComponent,
+                     title: url.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "_", with: " "),
+                     composer: "MIDI file", source: .file, style: Interpretation())
+            }
     }
 
-    static func load(_ url: URL) -> Song? {
+    struct RawNote { var on: Double; var off: Double; var note: Int; var velocity: Int }
+
+    /// Reads a MIDI file. Files with a single loudness and no pedal get `style`
+    /// applied; expressive recordings play exactly as recorded.
+    static func load(_ url: URL, id: String, title: String, composer: String,
+                     source: Song.Source, style: Interpretation) -> Song? {
+        guard var (notes, pedals) = read(url), !notes.isEmpty else { return nil }
+        let flat = Set(notes.map(\.velocity)).count == 1 && pedals.isEmpty
+        if flat {
+            for i in notes.indices {
+                notes[i].on *= style.tempoScale
+                notes[i].off *= style.tempoScale
+            }
+            Interpreter.shapeDynamics(&notes, style: style)
+            pedals = Interpreter.pedalling(notes).flatMap { [($0.down, true), ($0.up, false)] }
+        }
+        var events: [SongEvent] = []
+        for n in notes {
+            events.append(SongEvent(time: n.on, kind: .noteOn, note: n.note, velocity: n.velocity))
+            events.append(SongEvent(time: n.off, kind: .noteOff, note: n.note))
+        }
+        for p in pedals { events.append(SongEvent(time: p.0, kind: p.1 ? .pedalDown : .pedalUp)) }
+        let sorted = events.sortedForPlayback()
+        return Song(id: id, title: title, composer: composer, source: source,
+                    events: sorted, duration: (sorted.last?.time ?? 0) + 2.5)
+    }
+
+    private static func read(_ url: URL) -> ([RawNote], [(Double, Bool)])? {
         var sequence: MusicSequence?
         guard NewMusicSequence(&sequence) == noErr, let seq = sequence else { return nil }
         defer { DisposeMusicSequence(seq) }
@@ -361,7 +435,8 @@ enum MIDISongs {
             return s
         }
 
-        var events: [SongEvent] = []
+        var notes: [RawNote] = []
+        var pedals: [(Double, Bool)] = []
         var trackCount: UInt32 = 0
         MusicSequenceGetTrackCount(seq, &trackCount)
         for t in 0..<trackCount {
@@ -384,24 +459,102 @@ enum MIDISongs {
                         if m.channel != 9, m.velocity > 0 { // skip General MIDI drums
                             let on = seconds(stamp)
                             let off = seconds(stamp + MusicTimeStamp(m.duration))
-                            events.append(SongEvent(time: on, kind: .noteOn, note: Int(m.note), velocity: Int(m.velocity)))
-                            events.append(SongEvent(time: max(on + 0.02, off), kind: .noteOff, note: Int(m.note)))
+                            notes.append(RawNote(on: on, off: max(on + 0.02, off), note: Int(m.note), velocity: Int(m.velocity)))
                         }
                     } else if type == kMusicEventType_MIDIChannelMessage {
                         let m = data.load(as: MIDIChannelMessage.self)
-                        if m.status & 0xF0 == 0xB0, m.data1 == 64 {
-                            events.append(SongEvent(time: seconds(stamp), kind: m.data2 >= 64 ? .pedalDown : .pedalUp))
-                        }
+                        if m.status & 0xF0 == 0xB0, m.data1 == 64 { pedals.append((seconds(stamp), m.data2 >= 64)) }
                     }
                 }
                 MusicEventIteratorNextEvent(it)
                 MusicEventIteratorHasCurrentEvent(it, &hasEvent)
             }
         }
-        guard events.contains(where: { $0.kind == .noteOn }) else { return nil }
-        let sorted = events.sortedForPlayback()
-        let title = url.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "_", with: " ")
-        return Song(id: "file:" + url.lastPathComponent, title: title, composer: "MIDI file", source: .file,
-                    events: sorted, duration: (sorted.last?.time ?? 0) + 2.5)
+        notes.sort { $0.on < $1.on }
+        return (notes, pedals)
+    }
+}
+
+/// Turns a mechanical score export into a performance.
+enum Interpreter {
+    /// Loudness follows how busy and how high the music is (smoothed over a few
+    /// seconds), long melody notes sing above the accompaniment, and the bass
+    /// is slightly weighted.
+    static func shapeDynamics(_ notes: inout [MIDISongs.RawNote], style: Interpretation) {
+        guard !notes.isEmpty else { return }
+        let onsets = notes.map(\.on)
+        let window = 3.0
+        func count(_ lo: Double, _ hi: Double) -> Int { lowerBound(onsets, hi) - lowerBound(onsets, lo) }
+        let density = notes.map { Double(count($0.on - window, $0.on + window)) }
+        let sortedD = density.sorted()
+        let p20 = sortedD[sortedD.count / 5], p95 = sortedD[min(sortedD.count - 1, sortedD.count * 95 / 100)]
+        let meanPitch = Double(notes.map(\.note).reduce(0, +)) / Double(notes.count)
+        let durations = notes.map { $0.off - $0.on }.sorted()
+        let medianDuration = durations[durations.count / 2]
+
+        // Highest and lowest note of each chord (notes starting within 30 ms).
+        var groupTop: [Int] = Array(repeating: 0, count: notes.count)
+        var groupBottom: [Int] = Array(repeating: 127, count: notes.count)
+        var i = 0
+        while i < notes.count {
+            var j = i
+            while j < notes.count, notes[j].on - notes[i].on < 0.03 { j += 1 }
+            let top = notes[i..<j].map(\.note).max()!, bottom = notes[i..<j].map(\.note).min()!
+            for k in i..<j { groupTop[k] = top; groupBottom[k] = bottom }
+            i = j
+        }
+
+        var seed: UInt64 = 0x9E3779B97F4A7C15
+        for k in notes.indices {
+            let n = notes[k]
+            let busy = max(0, min(1, (density[k] - p20) / max(1, p95 - p20)))
+            let lo = lowerBound(onsets, n.on - window), hi = lowerBound(onsets, n.on + window)
+            let localPitch = Double(notes[lo..<max(lo + 1, hi)].map(\.note).reduce(0, +)) / Double(max(1, hi - lo))
+            let height = max(-1, min(1, (localPitch - meanPitch) / 12)) * 0.2
+            var v = style.base + style.range * max(0, busy + height)
+            let long = n.off - n.on >= medianDuration * 1.6
+            if n.note >= 55 && long && n.note == groupTop[k] { v += 12 }      // melody
+            else if n.note < 55 && n.note == groupBottom[k] { v += 3 }        // bass
+            else if n.note != groupTop[k] { v -= 4 }                          // inner voices
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            v += Double(Int(seed >> 61)) - 3.5                                // ±3 humanisation
+            notes[k].velocity = Int(max(12, min(118, v.rounded())))
+        }
+    }
+
+    /// Legato pedalling: change on each new bass note, never faster than every
+    /// 0.35 s, and never hold one pedal longer than 6 s.
+    static func pedalling(_ notes: [MIDISongs.RawNote]) -> [(down: Double, up: Double)] {
+        var bottoms: [(time: Double, note: Int)] = []
+        var i = 0
+        while i < notes.count {
+            var j = i
+            while j < notes.count, notes[j].on - notes[i].on < 0.03 { j += 1 }
+            bottoms.append((notes[i].on, notes[i..<j].map(\.note).min()!))
+            i = j
+        }
+        // Bass means below G3; if a piece rarely goes that low, use its lowest 30%.
+        let lows = bottoms.map(\.note).sorted()
+        let duration = (notes.last?.on ?? 0) - (notes.first?.on ?? 0)
+        let realBass = bottoms.filter { $0.note < 55 }.count
+        let threshold = Double(realBass) >= duration / 8 ? 54 : min(60, lows[lows.count * 3 / 10])
+        var changes: [Double] = []
+        for b in bottoms where b.note <= threshold {
+            if let last = changes.last, b.time - last < 0.35 { continue }
+            changes.append(b.time)
+        }
+        let end = (notes.map(\.off).max() ?? 0) + 1.5
+        var out: [(Double, Double)] = []
+        for (k, c) in changes.enumerated() {
+            let next = k + 1 < changes.count ? changes[k + 1] : end
+            out.append((c + 0.08, min(next + 0.02, c + 6)))
+        }
+        return out
+    }
+
+    private static func lowerBound(_ a: [Double], _ x: Double) -> Int {
+        var lo = 0, hi = a.count
+        while lo < hi { let m = (lo + hi) / 2; if a[m] < x { lo = m + 1 } else { hi = m } }
+        return lo
     }
 }

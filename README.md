@@ -32,7 +32,7 @@
 - **Low latency.** The real-time engine is written in C and runs on a 128-frame
   audio buffer, about 3 ms.
 - **Demo songs.** The piano can play by itself, with keys and pedal moving on
-  screen. It comes with five public-domain pieces and also plays your own MIDI files.
+  screen. It comes with seven public-domain pieces and also plays your own MIDI files.
 - **Any keyboard layout.** Keys are mapped by physical position, and the on-screen
   labels show the characters printed on *your* keyboard.
 
@@ -102,18 +102,26 @@ moving on screen, and you can play along. `Esc` stops it.
 | Song | Composer | Version |
 |---|---|---|
 | Für Elise | Ludwig van Beethoven | Main theme, middle section and return |
+| Moonlight Sonata, 1st movement | Ludwig van Beethoven | Complete, from a Mutopia MIDI file |
+| Clair de Lune | Claude Debussy | Complete, from a Mutopia MIDI file |
 | Prelude in C major, BWV 846 | Johann Sebastian Bach | Complete |
 | Greensleeves | Traditional | Verse and chorus with flowing accompaniment |
 | Ode to Joy | Ludwig van Beethoven | Two verses, the second in octaves |
 | Canon in D | Johann Pachelbel | Ground bass with five variations |
 
-The songs are arranged in code (`Sources/Piano/Songs.swift`) in a compact notation,
+Five songs are arranged in code (`Sources/Piano/Songs.swift`) in a compact notation,
 with humanised timing and velocity, pedalling, and a slow-down at the end.
+The Moonlight Sonata and Clair de Lune are complete scores from the
+[Mutopia Project](https://www.mutopiaproject.org/), in `Resources/Songs`.
 
 **Your own songs:** put `.mid` / `.midi` files in
 `~/Library/Application Support/Grand Piano/Songs` (the list's *Open folder* link
 opens it). They appear under *Your MIDI files* the next time you open the list.
-Note velocities and sustain-pedal events are played as recorded.
+Recorded performances play exactly as recorded. Files exported from sheet music
+usually have one loudness throughout and no pedal. For those, the app adds:
+- dynamics that follow the music's density and register
+- a melody brought out above the accompaniment
+- pedal changes on each new bass note
 
 **Tips**
 - Use wired headphones or speakers. Bluetooth audio adds around 150 ms of delay.
@@ -174,7 +182,7 @@ Sources/
 scripts/
   build-app.sh       builds "build/Grand Piano.app"
   make-icon.swift    draws the app icon
-Resources/           app icon artwork
+Resources/           app icon artwork, bundled MIDI songs
 docs/                README images
 ```
 
@@ -182,3 +190,10 @@ docs/                README images
 
 Piano samples: **Salamander Grand Piano V3** by Alexander Holm, licensed under
 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+
+Songs from the [Mutopia Project](https://www.mutopiaproject.org/):
+- *Moonlight Sonata*, 1st movement, typeset by Stewart Holmes, licensed under
+  [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/)
+- *Clair de Lune*, typeset by Keith OHara, public domain
+
+Details are in [`Resources/Songs/CREDITS.md`](Resources/Songs/CREDITS.md).
