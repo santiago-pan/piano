@@ -16,6 +16,7 @@
   <img alt="C audio engine" src="https://img.shields.io/badge/audio%20engine-C-555">
   <img alt="Latency about 3 ms" src="https://img.shields.io/badge/latency-~3%20ms-2e8b57">
   <img alt="16 velocity layers" src="https://img.shields.io/badge/velocity%20layers-16-c8962e">
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
 
 <p align="center">
@@ -23,7 +24,8 @@
   <a href="#playing">Playing</a> ·
   <a href="#songs">Songs</a> ·
   <a href="#how-it-works">How it works</a> ·
-  <a href="#credits">Credits</a>
+  <a href="#credits">Credits</a> ·
+  <a href="#license">License</a>
 </p>
 
 <p align="center">
@@ -226,3 +228,10 @@ Songs from the [Mutopia Project](https://www.mutopiaproject.org/):
   *Première Arabesque* and *The Entertainer*: public domain
 
 Details are in [`Resources/Songs/CREDITS.md`](Resources/Songs/CREDITS.md).
+
+## License
+
+The code is released under the [MIT License](LICENSE).
+
+The piano samples (downloaded separately) and the bundled MIDI songs are not
+covered by it. They keep their own licenses, listed under [Credits](#credits).
