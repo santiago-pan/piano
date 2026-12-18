@@ -9,7 +9,9 @@ enum Snapshot {
             NSApplication.shared.applicationIconImage = icon
         }
         let piano = PianoController()
-        piano.preview(pressed: [48, 52, 55, 64, 67, 72], ringing: [36, 43], pedal: true, progress: 1)
+        let songs = CommandLine.arguments.contains("--songs")
+        piano.preview(pressed: [48, 52, 55, 64, 67, 72], ringing: [36, 43], pedal: true, progress: 1,
+                      songList: songs, playing: songs ? DemoSongs.furElise() : nil, elapsed: 14)
         let view = ContentView(piano: piano).frame(width: 1340, height: 430)
         let renderer = ImageRenderer(content: view)
         renderer.scale = 2

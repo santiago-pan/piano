@@ -31,6 +31,8 @@
   random variation keeps repeated notes from sounding mechanical.
 - **Low latency.** The real-time engine is written in C and runs on a 128-frame
   audio buffer, about 3 ms.
+- **Demo songs.** The piano can play by itself, with keys and pedal moving on
+  screen. It comes with five public-domain pieces and also plays your own MIDI files.
 - **Any keyboard layout.** Keys are mapped by physical position, and the on-screen
   labels show the characters printed on *your* keyboard.
 
@@ -82,9 +84,36 @@ register first, so you can start playing within a second or two.
 | Hold `⌥` while striking | Soft |
 | `Space` | Sustain pedal |
 | `Tab` | Reverb: dry, room, hall, concert hall |
+| `Return` | Open the song list |
 | `Esc` | Silence everything |
 
 You can also play notes by clicking them.
+
+## Songs
+
+Press `Return` to open the song list. Choose a song with `↑` `↓` and press
+`Return` to play it. The piano plays it with the keys and sustain pedal
+moving on screen, and you can play along. `Esc` stops it.
+
+<p align="center">
+  <img src="docs/screenshot-songs.png" alt="The song list open over the keyboard, with a song playing">
+</p>
+
+| Song | Composer | Version |
+|---|---|---|
+| Für Elise | Ludwig van Beethoven | Main theme, middle section and return |
+| Prelude in C major, BWV 846 | Johann Sebastian Bach | Complete |
+| Greensleeves | Traditional | Verse and chorus with flowing accompaniment |
+| Ode to Joy | Ludwig van Beethoven | Two verses, the second in octaves |
+| Canon in D | Johann Pachelbel | Ground bass with five variations |
+
+The songs are arranged in code (`Sources/Piano/Songs.swift`) in a compact notation,
+with humanised timing and velocity, pedalling, and a slow-down at the end.
+
+**Your own songs:** put `.mid` / `.midi` files in
+`~/Library/Application Support/Grand Piano/Songs` (the list's *Open folder* link
+opens it). They appear under *Your MIDI files* the next time you open the list.
+Note velocities and sustain-pedal events are played as recorded.
 
 **Tips**
 - Use wired headphones or speakers. Bluetooth audio adds around 150 ms of delay.
@@ -112,6 +141,9 @@ Keyboard ─▶ PianoController ─▶ Instrument ─▶ lock-free queue ─▶ 
   the sample author's own tuning, velocity ranges and release settings.
 - **`Sources/Piano/AudioOutput.swift`**: sets up the AVAudioEngine graph, the
   device buffer size, and recovery when the output device changes.
+- **`Sources/Piano/Songs.swift`** and **`SongPlayer.swift`**: the demo songs, the
+  MIDI-file loader, and a real-time player that presses keys through the same
+  path as your keyboard.
 - **`Sources/Piano/Views.swift`**: the SwiftUI interface.
 
 ## Self-test
@@ -128,6 +160,8 @@ It checks the following, then writes a short demo to `build/piano-demo.wav`:
 - that higher velocities are louder
 - that dampers stop strings unless the sustain pedal is down
 - that the audio has no invalid sample values
+- that every demo song is well-formed and renders cleanly
+  (written to `build/song-*.wav`)
 
 `--snapshot <file.png>` renders the interface to an image.
 

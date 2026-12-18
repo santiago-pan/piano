@@ -122,6 +122,45 @@ enum SelfTest {
 
         let url = outputDir.appendingPathComponent("piano-demo.wav")
         if writeWAV(url: url, left: demoL, right: demoR, rate: rate) { print("wrote \(url.path)") }
+
+        // 5. Demo songs: well-formed, in range, and they render cleanly.
+        print("\nsongs:")
+        instrument.allOff(); _ = render(seconds: 0.5)
+        for song in DemoSongs.all {
+            let ons = song.events.filter { $0.kind == .noteOn }
+            let offs = song.events.filter { $0.kind == .noteOff }
+            let downs = song.events.filter { $0.kind == .pedalDown }.count
+            let ups = song.events.filter { $0.kind == .pedalUp }.count
+            let outOfRange = ons.filter { !(Instrument.lowestNote...Instrument.highestNote).contains($0.note) }
+            let sorted = zip(song.events, song.events.dropFirst()).allSatisfy { $0.time <= $1.time }
+            var songL: [Float] = [], songR: [Float] = []
+            var i = 0
+            while now >= 0, i < song.events.count || songL.count < Int(song.duration * rate) {
+                let t = Double(songL.count) / rate
+                while i < song.events.count, song.events[i].time <= t {
+                    let e = song.events[i]
+                    switch e.kind {
+                    case .noteOn: instrument.noteOn(e.note, velocity: e.velocity)
+                    case .noteOff: instrument.noteOff(e.note)
+                    case .pedalDown: instrument.setPedal(true)
+                    case .pedalUp: instrument.setPedal(false)
+                    }
+                    i += 1
+                }
+                let (a, b) = render(seconds: Double(block) / rate)
+                songL += a; songR += b
+            }
+            instrument.allOff(); _ = render(seconds: 0.3)
+            let peak = max(songL.map(abs).max() ?? 0, songR.map(abs).max() ?? 0)
+            let finite = !songL.contains { !$0.isFinite }
+            let ok = ons.count == offs.count && downs == ups && outOfRange.isEmpty && sorted && finite && peak > 0.01
+            if !ok { failures += 1 }
+            print(String(format: "  %-30@ %4d notes  %5.1fs  pedal %3d  peak %.2f  %@",
+                         song.title as NSString, ons.count, song.duration, downs, peak, ok ? "ok" : "FAIL"))
+            let file = outputDir.appendingPathComponent("song-\(song.id).wav")
+            _ = writeWAV(url: file, left: songL, right: songR, rate: rate)
+        }
+        print("wrote song-*.wav to \(outputDir.path)")
         print(failures == 0 ? "\nALL CHECKS PASSED" : "\n\(failures) CHECK(S) FAILED")
         return failures == 0 ? 0 : 1
     }

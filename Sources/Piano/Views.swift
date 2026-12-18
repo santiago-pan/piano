@@ -27,7 +27,10 @@ struct ContentView: View {
                 .padding(.horizontal, 20)
             KeyboardView(piano: piano)
                 .padding(.horizontal, 20)
-            Footer()
+                .overlay {
+                    if piano.showingSongs { SongList(piano: piano).transition(.opacity) }
+                }
+            Footer(piano: piano)
                 .padding(.horizontal, 28)
                 .padding(.vertical, 14)
         }
@@ -78,13 +81,18 @@ private struct Header: View {
             Spacer()
 
             HStack(spacing: 10) {
+                Button { piano.showingSongs ? (piano.showingSongs = false) : piano.openSongs() } label: {
+                    Pill(label: "Songs", hint: "return", lit: piano.nowPlaying != nil || piano.showingSongs,
+                         color: Palette.amber)
+                }
+                .buttonStyle(.plain)
                 Pill(label: "Sustain", hint: "space", lit: piano.pedal, color: Palette.amber)
                 Button { piano.setReverb(piano.reverb.next) } label: {
                     Pill(label: piano.reverb.title, hint: "tab", lit: piano.reverb != .off, color: Palette.teal)
                 }
                 .buttonStyle(.plain)
             }
-            .frame(minWidth: 200, alignment: .trailing)
+            .frame(minWidth: 300, alignment: .trailing)
         }
     }
 }
@@ -305,6 +313,7 @@ struct KeyboardView: View {
 // MARK: - Footer
 
 private struct Footer: View {
+    @ObservedObject var piano: PianoController
     private let items: [(String, String)] = [
         ("← →", "octave"), ("⇧← →", "left hand"), ("⌥← →", "right hand"), ("↑ ↓", "dynamics"),
         ("⇧", "accent"), ("⌥", "soft"), ("space", "sustain"), ("tab", "reverb"), ("esc", "silence"),
@@ -324,6 +333,142 @@ private struct Footer: View {
                 }
             }
             Spacer(minLength: 0)
+            if let song = piano.nowPlaying {
+                NowPlaying(song: song, elapsed: piano.songElapsed) { piano.stopSong() }
+            }
         }
+    }
+}
+
+private func clock(_ seconds: Double) -> String {
+    let s = Int(seconds.rounded(.down))
+    return String(format: "%d:%02d", s / 60, s % 60)
+}
+
+private struct NowPlaying: View {
+    let song: Song
+    let elapsed: Double
+    let stop: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "music.note")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Palette.amber)
+            Text(song.title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.text).lineLimit(1)
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Palette.faint.opacity(0.5))
+                    Capsule().fill(Palette.amber)
+                        .frame(width: geo.size.width * min(1, max(0, elapsed / song.duration)))
+                }
+            }
+            .frame(width: 110, height: 4)
+            Text("\(clock(elapsed)) / \(clock(song.duration))")
+                .font(.system(size: 11, weight: .medium)).monospacedDigit()
+                .foregroundStyle(Palette.secondary)
+            Button(action: stop) {
+                Text("esc").font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(Palette.text)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(Palette.panel, in: RoundedRectangle(cornerRadius: 4))
+                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(Palette.faint.opacity(0.6), lineWidth: 0.5))
+            }
+            .buttonStyle(.plain)
+            .help("Stop")
+        }
+        .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 5)
+        .background(Palette.panel, in: Capsule())
+    }
+}
+
+// MARK: - Song list
+
+private struct SongList: View {
+    @ObservedObject var piano: PianoController
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("Songs").font(.system(size: 15, weight: .semibold, design: .serif)).foregroundStyle(Palette.text)
+                Spacer()
+                Text("↑↓ choose   return play   esc close")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Palette.faint)
+            }
+            .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 8)
+
+            if piano.songs.count > 7 {
+                ScrollViewReader { proxy in
+                    ScrollView { rows }
+                        .onChange(of: piano.selectedSong) { _, i in withAnimation { proxy.scrollTo(i) } }
+                }
+                .frame(maxHeight: 330)
+            } else {
+                rows
+            }
+
+            HStack(spacing: 6) {
+                Text("Add your own .mid files to the Songs folder")
+                    .font(.system(size: 10)).foregroundStyle(Palette.faint)
+                Button("Open folder") {
+                    if let folder = MIDISongs.folder {
+                        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                        NSWorkspace.shared.open(folder)
+                    }
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(Palette.teal)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 10)
+        }
+        .frame(width: 470)
+        .background(Palette.background.opacity(0.97), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Palette.faint.opacity(0.5), lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.5), radius: 24, y: 10)
+    }
+
+    private var rows: some View {
+        VStack(spacing: 2) {
+            ForEach(Array(piano.songs.enumerated()), id: \.element.id) { i, song in
+                if i > 0, song.source == .file, piano.songs[i - 1].source == .builtIn {
+                    Text("YOUR MIDI FILES").font(.system(size: 9, weight: .bold)).tracking(0.8)
+                        .foregroundStyle(Palette.faint)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 2)
+                }
+                row(song, index: i).id(i)
+            }
+        }
+        .padding(.horizontal, 8)
+    }
+
+    private func row(_ song: Song, index: Int) -> some View {
+        let selected = index == piano.selectedSong
+        let playing = piano.nowPlaying?.id == song.id
+        return Button { piano.play(song) } label: {
+            HStack(spacing: 12) {
+                Image(systemName: playing ? "speaker.wave.2.fill" : "play.fill")
+                    .font(.system(size: 10))
+                    .foregroundStyle(selected ? Palette.background : Palette.amber)
+                    .frame(width: 14)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(song.title).font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(selected ? Palette.background : Palette.text)
+                        .lineLimit(1)
+                    Text(song.composer).font(.system(size: 11))
+                        .foregroundStyle(selected ? Palette.background.opacity(0.75) : Palette.secondary)
+                }
+                Spacer()
+                Text(clock(song.duration)).font(.system(size: 11, weight: .medium)).monospacedDigit()
+                    .foregroundStyle(selected ? Palette.background.opacity(0.75) : Palette.secondary)
+            }
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .background(selected ? Palette.amber : .clear, in: RoundedRectangle(cornerRadius: 7))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { if $0 { piano.selectedSong = index } }
     }
 }

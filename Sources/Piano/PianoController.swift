@@ -21,6 +21,14 @@ final class PianoController: ObservableObject {
     @Published private(set) var error: String?
     @Published private(set) var keyLabels: [UInt16: String] = KeyMap.labels()
 
+    // Demo songs
+    @Published private(set) var songs: [Song] = DemoSongs.all
+    @Published var showingSongs = false
+    @Published var selectedSong = 0
+    @Published private(set) var nowPlaying: Song?
+    @Published private(set) var songElapsed = 0.0
+    private let player = SongPlayer()
+
     enum Accent { case none, loud, soft }
 
     private var audio: AudioOutput?
@@ -29,6 +37,14 @@ final class PianoController: ObservableObject {
     private var activeKeys: [UInt16: Int] = [:]
     private var holders: [Int: Int] = [:]
     private var mouseNote: Int?
+
+    init() {
+        player.noteOn = { [weak self] note, velocity in self?.press(note, velocity: velocity) }
+        player.noteOff = { [weak self] note in self?.release(note) }
+        player.pedal = { [weak self] down in self?.setPedal(down) }
+        player.progress = { [weak self] t in self?.songElapsed = t }
+        player.finished = { [weak self] in self?.nowPlaying = nil }
+    }
 
     // MARK: - Startup
 
@@ -63,7 +79,7 @@ final class PianoController: ObservableObject {
 
         NotificationCenter.default.addObserver(
             forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
-        ) { [weak self] _ in self?.releaseEverything() }
+        ) { [weak self] _ in self?.releaseUserInput() }
         NotificationCenter.default.addObserver(
             forName: NSTextInputContext.keyboardSelectionDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in self?.keyLabels = KeyMap.labels() }
@@ -100,6 +116,7 @@ final class PianoController: ObservableObject {
             return true
         }
         guard down else { return true }
+        if showingSongs, handleSongList(control) { return true }
         switch control {
         case .left, .right:
             let step = control == .left ? -12 : 12
@@ -110,6 +127,7 @@ final class PianoController: ObservableObject {
         case .down: dynamic = max(0, dynamic - 1)
         case .tab: setReverb(reverb.next)
         case .escape: releaseEverything()
+        case .enter, .keypadEnter: openSongs()
         case .space: break
         }
         return true
@@ -176,6 +194,7 @@ final class PianoController: ObservableObject {
     func setDynamic(_ index: Int) { dynamic = max(0, min(Self.dynamics.count - 1, index)) }
 
     func releaseEverything() {
+        stopSong()
         activeKeys.removeAll()
         holders.removeAll()
         mouseNote = nil
@@ -184,6 +203,51 @@ final class PianoController: ObservableObject {
         pedal = false
         accent = .none
         instrument?.allOff()
+    }
+
+    /// App lost focus: lift the user's keys but let a song keep playing.
+    private func releaseUserInput() {
+        for note in activeKeys.values { release(note) }
+        activeKeys.removeAll()
+        mouseUp()
+        accent = .none
+        if !player.isPlaying { setPedal(false) }
+    }
+
+    // MARK: - Songs
+
+    func openSongs() {
+        songs = DemoSongs.all + MIDISongs.loadAll()
+        if let playing = nowPlaying, let i = songs.firstIndex(where: { $0.id == playing.id }) { selectedSong = i }
+        selectedSong = min(selectedSong, songs.count - 1)
+        showingSongs = true
+    }
+
+    /// Arrow keys, return and escape drive the list while it is open.
+    private func handleSongList(_ control: KeyMap.Control) -> Bool {
+        switch control {
+        case .up: selectedSong = (selectedSong - 1 + songs.count) % songs.count
+        case .down: selectedSong = (selectedSong + 1) % songs.count
+        case .enter, .keypadEnter: play(songs[selectedSong])
+        case .escape: showingSongs = false
+        default: return false
+        }
+        return true
+    }
+
+    func play(_ song: Song) {
+        stopSong()
+        showingSongs = false
+        setPedal(false)
+        songElapsed = 0
+        nowPlaying = song
+        player.play(song)
+    }
+
+    func stopSong() {
+        guard player.isPlaying else { return }
+        player.stop()
+        nowPlaying = nil
     }
 
     /// Which computer key plays each piano note right now.
@@ -197,7 +261,11 @@ final class PianoController: ObservableObject {
     }
 
     /// For UI snapshots in the self-test.
-    func preview(pressed: Set<Int>, ringing: Set<Int>, pedal: Bool, progress: Double) {
+    func preview(pressed: Set<Int>, ringing: Set<Int>, pedal: Bool, progress: Double,
+                 songList: Bool = false, playing: Song? = nil, elapsed: Double = 0) {
+        self.showingSongs = songList
+        self.nowPlaying = playing
+        self.songElapsed = elapsed
         self.pressed = pressed
         self.ringing = ringing
         self.pedal = pedal

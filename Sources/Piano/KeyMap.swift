@@ -26,7 +26,7 @@ enum KeyMap {
     }()
 
     enum Control: UInt16 {
-        case space = 49, tab = 48, escape = 53
+        case space = 49, tab = 48, escape = 53, enter = 36, keypadEnter = 76
         case left = 123, right = 124, down = 125, up = 126
     }
 
